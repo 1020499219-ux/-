@@ -44,6 +44,13 @@ export default function HoverProjectList() {
     }
   };
 
+  const previewProject = (index: number) => {
+    if (hovered !== index) {
+      window.dispatchEvent(new CustomEvent("portfolio:sound", { detail: { kind: "slide" } }));
+    }
+    setHovered(index);
+  };
+
   return (
     <div
       className={`hover-project-list ${hovered !== null ? "has-active-project" : ""}`}
@@ -72,8 +79,9 @@ export default function HoverProjectList() {
             className={hovered === index ? "is-hovered" : ""}
             href={`/work/${project.slug}`}
             key={project.slug}
-            onPointerEnter={() => setHovered(index)}
-            onFocus={() => setHovered(index)}
+            style={{ "--project-index": index } as CSSProperties}
+            onPointerEnter={() => previewProject(index)}
+            onFocus={() => previewProject(index)}
             onBlur={() => setHovered(null)}
           >
             <span>{project.name}</span>

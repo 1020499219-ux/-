@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Syne } from "next/font/google";
 import "./globals.css";
+import InteractionSoundscape from "./InteractionSoundscape";
 import ViewportRulers from "./ViewportRulers";
 
 const geistSans = Geist({
@@ -38,6 +39,7 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} ${syne.variable} antialiased`}
       >
         {children}
+        <InteractionSoundscape />
         <ViewportRulers />
       </body>
     </html>

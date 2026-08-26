@@ -4,6 +4,7 @@ import { useRef, useState, type CSSProperties } from "react";
 import OptionWheel from "./OptionWheel";
 import XiaohongshuLink from "./XiaohongshuLink";
 import { featuredProjects } from "./project-data";
+import useCubeDepthLighting from "./useCubeDepthLighting";
 
 const projects = [
   ...featuredProjects.map((project) => [project.name, project.chineseName] as const),
@@ -15,14 +16,26 @@ const projects = [
   ["Little Things", "小事一桩"], ["Room Eleven", "十一号房间"], ["Sunday Press", "周日印刷所"],
 ] as const;
 
-const projectImageGroups = featuredProjects.map((project) => project.images);
+const toCubeThumbnail = (image: string) =>
+  image
+    .replace("/projects/", "/cube-thumbnails/")
+    .replace(/\.(?:jpe?g|png)$/i, ".webp");
+
+// The cube uses its own lightweight assets. Project pages keep the originals.
+const projectImageGroups = featuredProjects.map((project) =>
+  project.images.map(toCubeThumbnail),
+);
 const faces = ["front", "back", "right", "left", "top", "bottom"] as const;
+const tilesPerFace = 6;
 
 export default function Home() {
   const cubeRef = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(2);
   const [hovering, setHovering] = useState(false);
+  const [hasSelectedProject, setHasSelectedProject] = useState(false);
   const selectedImages = projectImageGroups[active] ?? projectImageGroups[0];
+
+  useCubeDepthLighting(cubeRef, active);
 
   const setCubeSpeed = (rate: number) => {
     cubeRef.current?.getAnimations().forEach((animation) => animation.updatePlaybackRate(rate));
@@ -31,6 +44,7 @@ export default function Home() {
   const focusProject = (index: number) => {
     setActive(index);
     setHovering(true);
+    setHasSelectedProject(true);
     setCubeSpeed(0.17);
   };
 
@@ -43,40 +57,40 @@ export default function Home() {
     <main className="portfolio-shell">
       <header className="minimal-header home-header">
         <nav className="top-notes home-top-notes" aria-label="主导航">
-          <span className="top-note top-note-wall" style={{ "--note-index": 0 } as CSSProperties}>(Wall-Facing)</span>
-          <span className="top-note top-note-plan" style={{ "--note-index": 1 } as CSSProperties}>(Plan)</span>
+          <a className="site-logo" href="/" aria-label="返回首页">
+            <img src="/site-logo.png" alt="" width={40} height={40} />
+          </a>
           <div className="top-nav-tabs" style={{ "--note-index": 2 } as CSSProperties}>
+            <a href="/wine">Wine</a>
             <a href="/" aria-current="page">Home</a>
             <a href="/projects">Project</a>
           </div>
-          <span className="top-note top-note-one" style={{ "--note-index": 3 } as CSSProperties}>One-on-One</span>
           <XiaohongshuLink />
         </nav>
       </header>
 
       <section className="portfolio-stage" id="project-showcase" aria-label="项目作品集">
         <div className="showcase-heading">
-          <p className="showcase-cn-label">学员佳作</p>
-          <p className="showcase-title">PROJECT SHOWCASE</p>
-          <a href="#project-list" aria-label="浏览项目列表">
-            <span aria-hidden="true">(</span>
-            <span className="showcase-arrow" aria-hidden="true">→</span>
-            <span aria-hidden="true">)</span>
-          </a>
+          <p className="showcase-kicker">Outstanding Works</p>
+          <p className="showcase-title">
+            <span>by UI Creation Camp</span>
+            <span>Trainees</span>
+          </p>
+          <p className="showcase-cn-label">创造营学员作品</p>
         </div>
 
         <p className="showcase-intro">
-          <span>Start from zero-basis</span>
-          <span>To advanced-level creation</span>
+          <span>No borrowed formulas.</span>
+          <span>Build a visual language of your own</span>
         </p>
 
-        <h1 aria-label="Winemaster">
-          {["winemaster"].map((word) => (
+        <h1 aria-label="Wine">
+          {["wine"].map((word) => (
             <span className="word-line" key={word}>
               {word.split("").map((letter, letterIndex) => {
                 return (
                   <span
-                    className="word-letter"
+                    className={`word-letter word-letter-${letter}`}
                     key={`${word}-${letterIndex}`}
                     style={{ "--letter-index": letterIndex } as CSSProperties}
                   >{letter}</span>
@@ -92,30 +106,32 @@ export default function Home() {
               className={`cube-focus-scale ${hovering ? "is-focused" : ""}`}
               aria-hidden="true"
             >
-              <div className={`cube ${hovering ? "cube-focused" : ""}`} ref={cubeRef} aria-hidden="true">
-                {faces.map((face, faceIndex) => (
-                  <div className={`cube-face cube-face-${face}`} key={face}>
-                    {Array.from({ length: 6 }, (_, tileIndex) => {
-                      const groupIndex = (faceIndex + tileIndex) % projectImageGroups.length;
-                      const imageIndex = (faceIndex * 2 + tileIndex) % projectImageGroups[groupIndex].length;
-                      const image = projectImageGroups[groupIndex][imageIndex];
-                      const tileState = hovering ? "tile-muted" : "tile-default";
-                      return <span
-                        className={`cube-tile ${tileState}`}
-                        key={`${face}-${tileIndex}`}
-                        style={{ backgroundImage: `url("${image}")` }}
-                      />;
-                    })}
-                  </div>
-                ))}
-                <div className="selected-project-panels">
-                  {selectedImages.map((image, index) => (
-                    <span
-                      className={`selected-project-panel selected-project-panel-${index + 1}`}
-                      key={`${projects[active][0]}-${index}`}
-                      style={{ backgroundImage: `url("${image}")` }}
-                    />
+              <div className="cube-entrance-rotation">
+                <div className={`cube ${hovering ? "cube-focused" : ""}`} ref={cubeRef} aria-hidden="true">
+                  {faces.map((face, faceIndex) => (
+                    <div className={`cube-face cube-face-${face}`} key={face}>
+                      {Array.from({ length: tilesPerFace }, (_, tileIndex) => {
+                        const groupIndex = (faceIndex + tileIndex) % projectImageGroups.length;
+                        const imageIndex = (faceIndex * 2 + tileIndex) % projectImageGroups[groupIndex].length;
+                        const image = projectImageGroups[groupIndex][imageIndex];
+                        const tileState = hovering ? "tile-muted" : "tile-default";
+                        return <span
+                          className={`cube-tile ${tileState}`}
+                          key={`${face}-${tileIndex}`}
+                          style={{ backgroundImage: `url("${image}")` }}
+                        />;
+                      })}
+                    </div>
                   ))}
+                  <div className="selected-project-panels">
+                    {selectedImages.map((image, index) => (
+                      <span
+                        className={`selected-project-panel selected-project-panel-${index + 1}`}
+                        key={`${projects[active][0]}-${index}`}
+                        style={{ backgroundImage: `url("${image}")` }}
+                      />
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
@@ -127,8 +143,9 @@ export default function Home() {
             items={projects.slice(0, 6).map(([english]) => english)}
             hrefs={featuredProjects.map((project) => `/work/${project.slug}`)}
             selectedIndex={active}
+            showSelection={hasSelectedProject}
             textColor="#6f6f6b"
-            activeColor="#ffffff"
+            activeColor="#bafd38"
             side="right"
             fontSize={1.25}
             spacing={1.55}

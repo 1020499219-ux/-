@@ -6,6 +6,7 @@ type OptionWheelProps = {
   items: readonly string[];
   hrefs?: readonly string[];
   selectedIndex: number;
+  showSelection?: boolean;
   textColor?: string;
   activeColor?: string;
   side?: "left" | "right";
@@ -20,7 +21,7 @@ type OptionWheelProps = {
   draggable?: boolean;
   onChange: (index: number, item: string) => void;
   onActivate?: (index: number, item: string) => void;
-  onInteractionStart?: () => void;
+  onInteractionStart?: (index: number, item: string) => void;
   onInteractionEnd?: () => void;
 };
 
@@ -28,6 +29,7 @@ export default function OptionWheel({
   items,
   hrefs,
   selectedIndex,
+  showSelection = true,
   textColor = "#707070",
   activeColor = "#ffffff",
   side = "right",
@@ -52,7 +54,10 @@ export default function OptionWheel({
 
   const select = (nextIndex: number) => {
     const bounded = Math.max(0, Math.min(items.length - 1, nextIndex));
-    if (bounded !== selectedIndex) onChange(bounded, items[bounded]);
+    if (bounded !== selectedIndex) {
+      window.dispatchEvent(new CustomEvent("portfolio:sound", { detail: { kind: "step" } }));
+      onChange(bounded, items[bounded]);
+    }
   };
 
   const handleWheel = (event: WheelEvent<HTMLDivElement>) => {
@@ -95,7 +100,7 @@ export default function OptionWheel({
       className={`option-wheel option-wheel-${side}`}
       role="listbox"
       aria-label="项目选择器"
-      aria-activedescendant={`option-wheel-item-${selectedIndex}`}
+      aria-activedescendant={showSelection ? `option-wheel-item-${selectedIndex}` : undefined}
       tabIndex={0}
       style={{
         "--wheel-text": textColor,
@@ -109,10 +114,6 @@ export default function OptionWheel({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerEnd}
       onPointerCancel={handlePointerEnd}
-      onPointerEnter={onInteractionStart}
-      onPointerLeave={onInteractionEnd}
-      onFocus={onInteractionStart}
-      onBlur={onInteractionEnd}
       onKeyDown={(event) => {
         if (event.key === "ArrowDown") { event.preventDefault(); select(selectedIndex + 1); }
         if (event.key === "ArrowUp") { event.preventDefault(); select(selectedIndex - 1); }
@@ -131,20 +132,37 @@ export default function OptionWheel({
         const vertical = offset * spacing * fontSize * 42;
         const curveDirection = side === "right" ? -1 : 1;
         const horizontal = Math.pow(distance, 1.45) * curve * 13 * curveDirection;
-        const opacity = index === selectedIndex ? 1 : Math.max(0.16, 0.78 - distance * fade);
+        const isSelected = showSelection && index === selectedIndex;
+        const opacity = isSelected ? 1 : Math.max(0.16, 0.78 - distance * fade);
+        const itemBlur = Math.min(distance * blur, 3.5);
+        const itemScale = isSelected ? 1 : Math.max(0.78, 0.94 - distance * 0.035);
+        const entranceDirection = index % 2 === 0 ? 1 : -1;
+        const entranceX = entranceDirection * (14 + Math.min(distance, 4) * 2.5);
+        const entranceTilt = entranceDirection * (3 + Math.min(distance, 3) * 0.65);
         const itemStyle = {
           "--wheel-y": `${vertical}px`,
           "--wheel-x": `${horizontal}px`,
           "--wheel-tilt": `${offset * tilt}deg`,
-          "--wheel-blur": `${Math.min(distance * blur, 3.5)}px`,
+          "--wheel-blur": `${itemBlur}px`,
           "--wheel-opacity": opacity,
-          "--wheel-scale": index === selectedIndex ? 1 : Math.max(0.78, 0.94 - distance * 0.035),
+          "--wheel-scale": itemScale,
+          "--wheel-entry-x": `${entranceX}px`,
+          "--wheel-entry-x-tail": `${entranceX * 0.12}px`,
+          "--wheel-entry-tilt": `${entranceTilt}deg`,
+          "--wheel-entry-tilt-tail": `${entranceTilt * 0.12}deg`,
+          "--wheel-entry-blur": `${itemBlur + 8 + Math.min(distance, 4) * 0.55}px`,
+          "--wheel-entry-blur-tail": `${itemBlur + 1.4}px`,
+          "--wheel-entry-opacity": Math.max(0.08, opacity * 0.42),
+          "--wheel-entry-opacity-tail": Math.max(0.14, opacity * 0.88),
+          "--wheel-entry-scale": itemScale * 0.95,
+          "--wheel-entry-scale-tail": itemScale * 0.995,
+          "--wheel-entry-delay": `${Math.min(distance * 12, 48)}ms`,
         } as CSSProperties;
         const sharedProps = {
           id: `option-wheel-item-${index}`,
-          className: `option-wheel-item ${index === selectedIndex ? "is-selected" : ""}`,
+          className: `option-wheel-item ${isSelected ? "is-selected" : ""}`,
           role: "option",
-          "aria-selected": index === selectedIndex,
+          "aria-selected": isSelected,
           style: itemStyle,
         };
 
@@ -154,6 +172,10 @@ export default function OptionWheel({
               {...sharedProps}
               href={hrefs[index]}
               key={item}
+              onPointerEnter={() => onInteractionStart?.(index, item)}
+              onPointerLeave={onInteractionEnd}
+              onFocus={() => onInteractionStart?.(index, item)}
+              onBlur={onInteractionEnd}
               onClick={(event) => {
                 if (didDrag.current) {
                   event.preventDefault();
@@ -172,6 +194,10 @@ export default function OptionWheel({
             {...sharedProps}
             type="button"
             key={item}
+            onPointerEnter={() => onInteractionStart?.(index, item)}
+            onPointerLeave={onInteractionEnd}
+            onFocus={() => onInteractionStart?.(index, item)}
+            onBlur={onInteractionEnd}
             onClick={() => {
               select(index);
               onActivate?.(index, item);
